@@ -8,7 +8,11 @@ const OrderSchema = new mongoose.Schema(
     rawMessage: { type: String }, // original WhatsApp text
     notes: { type: String }, // manual-order notes
     itemsSummary: { type: String, required: true },
+    subtotal: { type: Number, default: 0, min: 0 },
+    discount: { type: Number, default: 0, min: 0 },
+    deliveryFee: { type: Number, default: 0, min: 0 },
     totalAmount: { type: Number, required: true, min: 0 },
+    paymentType: { type: String, enum: ["cash", "udhaar"], default: "cash" },
     needsReview: { type: Boolean, default: false }, // WhatsApp text we couldn't fully price
     status: {
       type: String,

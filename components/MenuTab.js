@@ -6,8 +6,14 @@ import { money } from "@/lib/format";
 
 function MenuRow({ item, onChanged, onError }) {
   const [price, setPrice] = useState(String(item.price));
+  const [stock, setStock] = useState(String(item.stock ?? 25));
   const [busy, setBusy] = useState(false);
-  const changed = price !== "" && Number(price) !== item.price;
+  const priceChanged = price !== "" && Number(price) !== item.price;
+  const stockNum = item.stock ?? 25;
+  const lowAt = item.lowStockAt ?? 5;
+  const stockChanged = stock !== "" && Number(stock) !== stockNum;
+  const isOut = stockNum <= 0;
+  const isLow = !isOut && stockNum <= lowAt;
 
   async function patch(body) {
     setBusy(true);
@@ -54,11 +60,34 @@ function MenuRow({ item, onChanged, onError }) {
           <button
             type="button"
             className="btn small primary"
-            disabled={busy || !changed}
+            disabled={busy || !priceChanged}
             onClick={() => patch({ price: Number(price) })}
           >
-            Update Price
+            Update
           </button>
+        </div>
+      </td>
+      <td>
+        <div className="cell-actions">
+          <input
+            type="number"
+            min="0"
+            style={{ width: 78 }}
+            value={stock}
+            onChange={(e) => setStock(e.target.value)}
+            aria-label={`Stock for ${item.name}`}
+          />
+          <button
+            type="button"
+            className="btn small"
+            disabled={busy || !stockChanged}
+            onClick={() => patch({ stock: Number(stock) })}
+          >
+            Save
+          </button>
+          <span className={`tag ${isOut ? "review" : isLow ? "pending" : "completed"}`}>
+            {isOut ? "Out" : isLow ? "Low" : "OK"}
+          </span>
         </div>
       </td>
       <td>
@@ -97,6 +126,7 @@ function MenuRow({ item, onChanged, onError }) {
 export default function MenuTab({ menu, shopId, onChanged }) {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
+  const [stock, setStock] = useState("25");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
@@ -106,15 +136,20 @@ export default function MenuTab({ menu, shopId, onChanged }) {
     ? menu.filter((m) => (m.name || "").toLowerCase().includes(q))
     : menu;
   const availableCount = menu.filter((m) => m.isAvailable).length;
+  const lowStockItems = menu.filter((m) => (m.stock ?? 25) <= (m.lowStockAt ?? 5));
 
   async function add(e) {
     e.preventDefault();
     setError("");
     setBusy(true);
     try {
-      await api("/api/menu", { method: "POST", body: { name, price: Number(price), shop: shopId } });
+      await api("/api/menu", {
+        method: "POST",
+        body: { name, price: Number(price), stock: Number(stock || 0), shop: shopId },
+      });
       setName("");
       setPrice("");
+      setStock("25");
       await onChanged();
     } catch (err) {
       setError(err.message);
@@ -154,6 +189,13 @@ export default function MenuTab({ menu, shopId, onChanged }) {
         />
       </div>
 
+      {lowStockItems.length > 0 && (
+        <div className="low-stock-banner">
+          <strong>⚠ Low Stock Alert ({lowStockItems.length} item{lowStockItems.length === 1 ? "" : "s"}):</strong>{" "}
+          {lowStockItems.map((i) => `${i.name} (${i.stock ?? 0} left)`).join(" · ")}
+        </div>
+      )}
+
       <form onSubmit={add} style={{ marginBottom: 24 }}>
         <h3>Add new product</h3>
         <div className="row">
@@ -164,6 +206,10 @@ export default function MenuTab({ menu, shopId, onChanged }) {
           <div className="field">
             <label htmlFor="mi-price">Price (Rs)</label>
             <input id="mi-price" type="number" min="0" value={price} onChange={(e) => setPrice(e.target.value)} required />
+          </div>
+          <div className="field">
+            <label htmlFor="mi-stock">Stock Qty</label>
+            <input id="mi-stock" type="number" min="0" value={stock} onChange={(e) => setStock(e.target.value)} required />
           </div>
           <div className="field" style={{ justifyContent: "flex-end", flex: "0 0 auto" }}>
             <button type="submit" className="btn primary" disabled={busy}>
@@ -186,6 +232,7 @@ export default function MenuTab({ menu, shopId, onChanged }) {
               <tr>
                 <th>Item</th>
                 <th>Price</th>
+                <th>Stock</th>
                 <th>Availability</th>
                 <th className="td-delete" aria-label="Delete" />
               </tr>

@@ -13,13 +13,16 @@ import MenuTab from "./MenuTab";
 import DealsTab from "./DealsTab";
 import WhatsAppTab from "./WhatsAppTab";
 import AnalyticsTab from "./AnalyticsTab";
+import KhataTab from "./KhataTab";
+import SettingsTab from "./SettingsTab";
 import ReceiptModal from "./ReceiptModal";
 
 const POLL_MS = 4000;
 
 export default function Dashboard({ shopId = "all" }) {
   const shopInfo = getShopInfo(shopId);
-  const shopName = shopInfo.shopName;
+  const [shopSetting, setShopSetting] = useState(null);
+  const shopName = shopSetting?.shopName || shopInfo.shopName;
   const shopQs = shopId && shopId !== "all" ? `?shop=${encodeURIComponent(shopId)}` : "";
 
   const [tab, setTab] = useState("orders");
@@ -168,6 +171,9 @@ export default function Dashboard({ shopId = "all" }) {
   useEffect(() => {
     loadMenu().catch(() => {});
     loadDeals().catch(() => {});
+    api(`/api/settings${shopQs}`)
+      .then((r) => setShopSetting(r.setting || null))
+      .catch(() => setShopSetting(null));
     api("/api/whatsapp/bridge")
       .then((b) => {
         if (b.status === "connected" && b.connectedUser?.phone) {
@@ -175,7 +181,7 @@ export default function Dashboard({ shopId = "all" }) {
         }
       })
       .catch(() => {});
-  }, [loadMenu, loadDeals]);
+  }, [loadMenu, loadDeals, shopQs]);
 
   // Show pending count in the browser tab title
   useEffect(() => {
@@ -334,6 +340,8 @@ export default function Dashboard({ shopId = "all" }) {
               shopId={shopId}
               onCreated={() => {
                 poll();
+                loadMenu().catch(() => {});
+                setAnalyticsKey((k) => k + 1);
                 setTab("orders");
                 setFilter("pending");
               }}
@@ -343,8 +351,19 @@ export default function Dashboard({ shopId = "all" }) {
           {tab === "deals" && (
             <DealsTab menu={menu} deals={deals} shopId={shopId} onChanged={async () => { await loadDeals(); }} />
           )}
+          {tab === "khata" && (
+            <KhataTab shopId={shopId} shopName={shopName} refreshKey={analyticsKey} onNotify={notify} />
+          )}
           {tab === "analytics" && (
             <AnalyticsTab shopId={shopId} shopName={shopName} refreshKey={analyticsKey} onNotify={notify} />
+          )}
+          {tab === "settings" && (
+            <SettingsTab
+              shopId={shopId}
+              setting={shopSetting}
+              onSaved={(s) => setShopSetting(s)}
+              onNotify={notify}
+            />
           )}
           {tab === "whatsapp" && (
             <WhatsAppTab
@@ -363,7 +382,9 @@ export default function Dashboard({ shopId = "all" }) {
       <ReceiptModal
         order={receiptOrder}
         shopName={shopName}
-        shopPhone={connectedPhone}
+        shopPhone={shopSetting?.phone || connectedPhone}
+        shopAddress={shopSetting?.address || ""}
+        receiptFooter={shopSetting?.receiptFooter || "Thank you for shopping with us!"}
         onClose={() => setReceiptOrder(null)}
         onNotify={notify}
       />

@@ -43,6 +43,7 @@ function OrderCard({ order, fresh, busy, onComplete, onCancel, onSetAmount, onPr
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <span className={`tag ${order.source}`}>{isWa ? "WhatsApp" : "Manual"}</span>
           <span className={`tag ${order.status}`}>{order.status}</span>
+          {order.paymentType === "udhaar" && <span className="tag pending">Udhaar</span>}
           {order.needsReview && pending && <span className="tag review">needs review</span>}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -66,6 +67,12 @@ function OrderCard({ order, fresh, busy, onComplete, onCancel, onSetAmount, onPr
         </div>
       )}
       {!isWa && order.notes && <div className="preview">📝 {order.notes}</div>}
+      {(Number(order.discount || 0) > 0 || Number(order.deliveryFee || 0) > 0) && (
+        <div className="muted" style={{ fontSize: 12 }}>
+          {Number(order.discount || 0) > 0 && `Discount: -${money(order.discount)} `}
+          {Number(order.deliveryFee || 0) > 0 && `· Delivery: +${money(order.deliveryFee)}`}
+        </div>
+      )}
 
       <div className="order-bottom">
         {pending && (order.needsReview || editingPrice) ? (

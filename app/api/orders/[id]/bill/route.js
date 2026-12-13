@@ -1,5 +1,6 @@
 import connectDB from "@/lib/mongodb";
 import Order from "@/models/Order";
+import ShopSetting from "@/models/ShopSetting";
 import { buildBillPdf } from "@/lib/billPdf";
 import { getBridgeStatus, sendWhatsAppDocument } from "@/lib/whatsappBridge";
 import { getShopInfo } from "@/lib/shops";
@@ -20,7 +21,8 @@ export const GET = handle(async (_req, { params }) => {
 
   const bridge = getBridgeStatus();
   const shopPhone = bridge.status === "connected" ? bridge.connectedUser?.phone || "" : "";
-  const pdf = await buildBillPdf(order, shopPhone);
+  const savedSetting = await ShopSetting.findOne({ shop: order.shop || "general" }).lean();
+  const pdf = await buildBillPdf(order, shopPhone, savedSetting);
   const shortId = String(order._id).slice(-6).toUpperCase();
 
   return new Response(pdf, {
@@ -49,12 +51,14 @@ export const POST = handle(async (_req, { params }) => {
   }
 
   const shopPhone = bridge.connectedUser?.phone || "";
+  const savedSetting = await ShopSetting.findOne({ shop: order.shop || "general" }).lean();
   const shopInfo = getShopInfo(order.shop);
+  const displayShopName = savedSetting?.shopName || shopInfo.shopName;
   const shortId = String(order._id).slice(-6).toUpperCase();
-  const pdf = await buildBillPdf(order, shopPhone);
+  const pdf = await buildBillPdf(order, shopPhone, savedSetting);
 
   const caption =
-    `🧾 *${shopInfo.shopName}* — Bill #${shortId}\n` +
+    `🧾 *${displayShopName}* — Bill #${shortId}\n` +
     `Total: Rs ${Math.round(Number(order.totalAmount || 0)).toLocaleString("en-PK")}\n` +
     `Thank you for your order!`;
 

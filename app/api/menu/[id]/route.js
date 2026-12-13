@@ -27,6 +27,16 @@ export const PATCH = handle(async (req, { params }) => {
     if (typeof body.isAvailable !== "boolean") return fail("isAvailable must be true or false");
     set.isAvailable = body.isAvailable;
   }
+  if (body.stock !== undefined) {
+    const stock = toMoney(body.stock);
+    if (stock === null) return fail("Stock must be a number ≥ 0");
+    set.stock = Math.floor(stock);
+  }
+  if (body.lowStockAt !== undefined) {
+    const lowStockAt = toMoney(body.lowStockAt);
+    if (lowStockAt === null) return fail("lowStockAt must be a number ≥ 0");
+    set.lowStockAt = Math.floor(lowStockAt);
+  }
   if (!Object.keys(set).length) return fail("Nothing to update");
 
   await connectDB();

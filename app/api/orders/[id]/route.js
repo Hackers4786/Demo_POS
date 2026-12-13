@@ -1,5 +1,6 @@
 import connectDB from "@/lib/mongodb";
 import Order from "@/models/Order";
+import ShopSetting from "@/models/ShopSetting";
 import { fail, handle, json } from "@/lib/http";
 import { clean, isId, toMoney } from "@/lib/validate";
 import { getBridgeStatus, sendWhatsAppDocument } from "@/lib/whatsappBridge";
@@ -43,11 +44,13 @@ export const PATCH = handle(async (req, { params }) => {
   if (body.totalAmount !== undefined && order.customerPhone) {
     const bridge = getBridgeStatus();
     if (bridge.status === "connected") {
+      const savedSetting = await ShopSetting.findOne({ shop: order.shop || "general" }).lean();
       const shopInfo = getShopInfo(order.shop);
+      const displayShopName = savedSetting?.shopName || shopInfo.shopName;
       const shortId = String(order._id).slice(-6).toUpperCase();
-      const pdf = await buildBillPdf(order, bridge.connectedUser?.phone || "");
+      const pdf = await buildBillPdf(order, bridge.connectedUser?.phone || "", savedSetting);
       const caption =
-        `💰 *${shopInfo.shopName}* — Bill #${shortId}\n` +
+        `💰 *${displayShopName}* — Bill #${shortId}\n` +
         `Aapke order ki price confirm ho gayi hai!\n` +
         `Total Bill: Rs ${order.totalAmount.toLocaleString("en-PK")}\n` +
         `Shukriya!`;

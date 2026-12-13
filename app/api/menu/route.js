@@ -25,9 +25,13 @@ export const POST = handle(async (req) => {
 
   await connectDB();
   const shop = resolveShopSlug(body.shop);
+  const stockVal = body.stock !== undefined && body.stock !== "" ? toMoney(body.stock) : 25;
+  const lowStockVal = body.lowStockAt !== undefined && body.lowStockAt !== "" ? toMoney(body.lowStockAt) : 5;
   const item = await MenuItem.create({
     name,
     price,
+    stock: stockVal !== null ? Math.floor(stockVal) : 25,
+    lowStockAt: lowStockVal !== null ? Math.floor(lowStockVal) : 5,
     shop: shop && shop !== "all" ? shop : "general",
   });
   return json({ item }, 201);

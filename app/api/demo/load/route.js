@@ -3,6 +3,7 @@ import MenuItem from "@/models/MenuItem";
 import Deal from "@/models/Deal";
 import Order from "@/models/Order";
 import DailySale from "@/models/DailySale";
+import KhataEntry from "@/models/KhataEntry";
 import { dateKey } from "@/lib/dates";
 import { DEMO_PRESETS } from "@/lib/demoPresets";
 import { handle, json } from "@/lib/http";
@@ -22,6 +23,7 @@ export const POST = handle(async () => {
     Deal.deleteMany({}),
     Order.deleteMany({}),
     DailySale.deleteMany({}),
+    KhataEntry.deleteMany({}),
   ]);
 
   let totalItems = 0;
@@ -33,11 +35,13 @@ export const POST = handle(async () => {
     if (!preset) continue;
 
     const insertedItems = await MenuItem.insertMany(
-      preset.items.map((item) => ({
+      preset.items.map((item, idx) => ({
         name: item.name,
         price: item.price,
         isAvailable: true,
         shop: shopId,
+        stock: idx === 1 ? 3 : idx === 4 ? 4 : 24 + (idx % 5) * 6,
+        lowStockAt: 5,
       }))
     );
     totalItems += insertedItems.length;
@@ -95,6 +99,21 @@ export const POST = handle(async () => {
   historyDocs.push({ date: today, totalEarned, completedCount: completed.length });
 
   await DailySale.insertMany(historyDocs);
+
+  // Seed realistic Udhaar / Khata customer balances across shops
+  const demoKhata = [
+    { shop: "medical", customerName: "Haji Rashid", customerPhone: "0300-4455661", type: "udhaar", amount: 1850, note: "Monthly BP & Sugar medicines" },
+    { shop: "medical", customerName: "Haji Rashid", customerPhone: "0300-4455661", type: "payment", amount: 500, note: "Cash received" },
+    { shop: "medical", customerName: "Bilal Ahmed", customerPhone: "0321-8877662", type: "udhaar", amount: 680, note: "Augmentin + Panadol" },
+    { shop: "dairy", customerName: "Usman House #12", customerPhone: "0312-9900112", type: "udhaar", amount: 3500, note: "Weekly 2L daily milk" },
+    { shop: "dairy", customerName: "Usman House #12", customerPhone: "0312-9900112", type: "payment", amount: 1500, note: "Partial payment received" },
+    { shop: "dairy", customerName: "Tariq Sahab", customerPhone: "0333-5544331", type: "udhaar", amount: 1450, note: "Desi Ghee 500g" },
+    { shop: "general", customerName: "Imran Colony", customerPhone: "0345-1122334", type: "udhaar", amount: 4200, note: "Monthly rashan (Atta, Oil, Tea)" },
+    { shop: "general", customerName: "Imran Colony", customerPhone: "0345-1122334", type: "payment", amount: 2000, note: "Half paid" },
+    { shop: "bakery", customerName: "Salman Event", customerPhone: "0301-7766554", type: "udhaar", amount: 2350, note: "Birthday cake & biscuits" },
+    { shop: "fastfood", customerName: "Hamza Office", customerPhone: "0315-3322119", type: "udhaar", amount: 1960, note: "Staff lunch zinger combos" },
+  ];
+  await KhataEntry.insertMany(demoKhata);
 
   return json({
     ok: true,

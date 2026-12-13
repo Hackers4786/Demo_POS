@@ -23,6 +23,9 @@ export default function ManualOrder({ menu, deals, shopId, onCreated }) {
   const [dealQty, setDealQty] = useState({});
   const [phone, setPhone] = useState("");
   const [notes, setNotes] = useState("");
+  const [discount, setDiscount] = useState("");
+  const [deliveryFee, setDeliveryFee] = useState("");
+  const [paymentType, setPaymentType] = useState("cash");
   const [override, setOverride] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -43,7 +46,10 @@ export default function ManualOrder({ menu, deals, shopId, onCreated }) {
   }, [availableItems, activeDeals, itemQty, dealQty]);
 
   const calcTotal = lines.reduce((s, l) => s + l.qty * l.price, 0);
-  const finalTotal = override !== "" ? Number(override) : calcTotal;
+  const discNum = Math.max(0, Number(discount) || 0);
+  const delivNum = Math.max(0, Number(deliveryFee) || 0);
+  const netTotal = Math.max(0, calcTotal - discNum + delivNum);
+  const finalTotal = override !== "" ? Number(override) : netTotal;
 
   const setItem = (id, v) => setItemQty((q) => ({ ...q, [id]: v }));
   const setDeal = (id, v) => setDealQty((q) => ({ ...q, [id]: v }));
@@ -66,6 +72,9 @@ export default function ManualOrder({ menu, deals, shopId, onCreated }) {
             .map((d) => ({ dealId: d._id, quantity: dealQty[d._id] })),
           customerPhone: phone,
           notes,
+          discount: discNum,
+          deliveryFee: delivNum,
+          paymentType,
           ...(override !== "" ? { totalAmount: Number(override) } : {}),
         },
       });
@@ -73,6 +82,9 @@ export default function ManualOrder({ menu, deals, shopId, onCreated }) {
       setDealQty({});
       setPhone("");
       setNotes("");
+      setDiscount("");
+      setDeliveryFee("");
+      setPaymentType("cash");
       setOverride("");
       setOk("Order created and added to Pending.");
       onCreated();
@@ -97,7 +109,9 @@ export default function ManualOrder({ menu, deals, shopId, onCreated }) {
                 <div key={m._id} className={`pick ${itemQty[m._id] > 0 ? "on" : ""}`}>
                   <div>
                     <div className="name">{m.name}</div>
-                    <div className="muted">{money(m.price)}</div>
+                    <div className="muted">
+                      {money(m.price)} · Stock: {m.stock ?? 25}
+                    </div>
                   </div>
                   <Stepper value={itemQty[m._id] || 0} onChange={(v) => setItem(m._id, v)} />
                 </div>
@@ -139,19 +153,94 @@ export default function ManualOrder({ menu, deals, shopId, onCreated }) {
               </div>
             ))
           )}
+          {(discNum > 0 || delivNum > 0) && (
+            <>
+              <div className="line muted" style={{ borderTop: "1px solid var(--line)", marginTop: 6, paddingTop: 6 }}>
+                <span>Subtotal</span>
+                <span>{money(calcTotal)}</span>
+              </div>
+              {discNum > 0 && (
+                <div className="line" style={{ color: "var(--green)" }}>
+                  <span>Discount</span>
+                  <span>− {money(discNum)}</span>
+                </div>
+              )}
+              {delivNum > 0 && (
+                <div className="line">
+                  <span>Delivery Charges</span>
+                  <span>+ {money(delivNum)}</span>
+                </div>
+              )}
+            </>
+          )}
           <div className="total">
-            <span>Total</span>
+            <span>Grand Total</span>
             <span>{money(finalTotal)}</span>
           </div>
           {override !== "" && (
             <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
-              Custom total applied (calculated: {money(calcTotal)})
+              Custom total applied (calculated: {money(netTotal)})
             </div>
           )}
 
-          <div className="field" style={{ marginTop: 14 }}>
-            <label htmlFor="mo-phone">Customer phone (optional)</label>
-            <input id="mo-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          <div className="row" style={{ marginTop: 14 }}>
+            <div className="field">
+              <label htmlFor="mo-disc">Discount (Rs)</label>
+              <input
+                id="mo-disc"
+                type="number"
+                min="0"
+                placeholder="0"
+                value={discount}
+                onChange={(e) => setDiscount(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="mo-deliv">Delivery Fee (Rs)</label>
+              <input
+                id="mo-deliv"
+                type="number"
+                min="0"
+                placeholder="0"
+                value={deliveryFee}
+                onChange={(e) => setDeliveryFee(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="field">
+            <label>Payment Type</label>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                type="button"
+                className={`chip ${paymentType === "cash" ? "active" : ""}`}
+                onClick={() => setPaymentType("cash")}
+                style={{ flex: 1 }}
+              >
+                💵 Cash
+              </button>
+              <button
+                type="button"
+                className={`chip ${paymentType === "udhaar" ? "active" : ""}`}
+                onClick={() => setPaymentType("udhaar")}
+                style={{ flex: 1 }}
+              >
+                📒 Udhaar (Khata)
+              </button>
+            </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="mo-phone">
+              Customer phone {paymentType === "udhaar" ? "(required for Khata)" : "(optional)"}
+            </label>
+            <input
+              id="mo-phone"
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              required={paymentType === "udhaar"}
+            />
           </div>
           <div className="field">
             <label htmlFor="mo-notes">Notes (optional)</label>

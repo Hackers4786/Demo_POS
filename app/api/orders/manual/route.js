@@ -2,6 +2,7 @@ import connectDB from "@/lib/mongodb";
 import MenuItem from "@/models/MenuItem";
 import Deal from "@/models/Deal";
 import Order from "@/models/Order";
+import KhataEntry from "@/models/KhataEntry";
 import { fail, handle, json } from "@/lib/http";
 import { clean, isId, toMoney, toQty } from "@/lib/validate";
 import { lineFromDeal, lineFromItem, summarize, totalOf } from "@/lib/orderBuilder";
@@ -44,7 +45,14 @@ export const POST = handle(async (req) => {
     lines.push(lineFromDeal(doc, toQty(r.quantity)));
   }
 
-  let totalAmount = totalOf(lines);
+  const subtotal = totalOf(lines);
+  const discount = body.discount !== undefined && body.discount !== "" ? toMoney(body.discount) : 0;
+  const deliveryFee =
+    body.deliveryFee !== undefined && body.deliveryFee !== "" ? toMoney(body.deliveryFee) : 0;
+  if (discount === null) return fail("discount must be a number ≥ 0");
+  if (deliveryFee === null) return fail("deliveryFee must be a number ≥ 0");
+
+  let totalAmount = Math.max(0, Math.round((subtotal - discount + deliveryFee) * 100) / 100);
   const hasOverride =
     body.totalAmount !== undefined && body.totalAmount !== null && body.totalAmount !== "";
   if (hasOverride) {
@@ -53,16 +61,47 @@ export const POST = handle(async (req) => {
     totalAmount = override;
   }
 
+  const paymentType = body.paymentType === "udhaar" ? "udhaar" : "cash";
   const reqShop = resolveShopSlug(body.shop);
+  const resolvedShop = reqShop && reqShop !== "all" ? reqShop : detectShopForOrder(lines);
+  const customerPhone = clean(body.customerPhone, 30) || undefined;
+  const itemsSummary = summarize(lines);
+
   const order = await Order.create({
-    shop: reqShop && reqShop !== "all" ? reqShop : detectShopForOrder(lines),
+    shop: resolvedShop,
     source: "manual",
-    customerPhone: clean(body.customerPhone, 30) || undefined,
+    customerPhone,
     notes: clean(body.notes) || undefined,
-    itemsSummary: summarize(lines),
+    itemsSummary,
+    subtotal,
+    discount,
+    deliveryFee,
     totalAmount,
+    paymentType,
     status: "pending",
   });
+
+  // Decrement stock for ordered menu items (never below 0)
+  for (const r of itemReqs) {
+    const qty = toQty(r.quantity);
+    const doc = menuById.get(String(r.menuItemId));
+    if (doc && qty) {
+      const nextStock = Math.max(0, (doc.stock ?? 25) - qty);
+      await MenuItem.updateOne({ _id: doc._id }, { $set: { stock: nextStock } }).catch(() => {});
+    }
+  }
+
+  // Record in Khata if marked Udhaar and customer phone provided
+  if (paymentType === "udhaar" && customerPhone && totalAmount > 0) {
+    await KhataEntry.create({
+      shop: resolvedShop,
+      customerPhone,
+      type: "udhaar",
+      amount: totalAmount,
+      note: `Order: ${itemsSummary}`,
+      orderId: order._id,
+    }).catch(() => {});
+  }
 
   return json({ order }, 201);
 });

@@ -4,7 +4,15 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { money } from "@/lib/format";
 
-export default function ReceiptModal({ order, shopName, shopPhone = "", onClose, onNotify }) {
+export default function ReceiptModal({
+  order,
+  shopName,
+  shopPhone = "",
+  shopAddress = "",
+  receiptFooter = "Thank you for shopping with us!",
+  onClose,
+  onNotify,
+}) {
   const [sending, setSending] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
@@ -40,6 +48,7 @@ export default function ReceiptModal({ order, shopName, shopPhone = "", onClose,
           <div className="receipt-header">
             <h3>{shopName || "Smart POS"}</h3>
             {shopPhone && <p>WhatsApp: {shopPhone}</p>}
+            {shopAddress && <p>{shopAddress}</p>}
             <p className="receipt-divider">--------------------------------</p>
           </div>
 
@@ -47,6 +56,12 @@ export default function ReceiptModal({ order, shopName, shopPhone = "", onClose,
             <div><span>Receipt #:</span><strong>{shortId}</strong></div>
             <div><span>Date:</span><span>{createdStr}</span></div>
             <div><span>Channel:</span><span>{order.source === "whatsapp" ? "WhatsApp" : "Walk-in Counter"}</span></div>
+            <div>
+              <span>Payment:</span>
+              <strong style={{ color: order.paymentType === "udhaar" ? "#b86e00" : "#1c8f4e" }}>
+                {order.paymentType === "udhaar" ? "UDHAAR" : "CASH"}
+              </strong>
+            </div>
             {order.customerPhone && (
               <div><span>Customer:</span><span>{order.customerPhone}</span></div>
             )}
@@ -62,12 +77,33 @@ export default function ReceiptModal({ order, shopName, shopPhone = "", onClose,
 
           <p className="receipt-divider">--------------------------------</p>
 
+          {(Number(order.discount || 0) > 0 || Number(order.deliveryFee || 0) > 0) && (
+            <div className="receipt-meta" style={{ marginBottom: 8 }}>
+              <div>
+                <span>Subtotal:</span>
+                <span>
+                  {money(
+                    Number(order.subtotal || 0) > 0
+                      ? order.subtotal
+                      : Math.max(0, Number(order.totalAmount || 0) + Number(order.discount || 0) - Number(order.deliveryFee || 0))
+                  )}
+                </span>
+              </div>
+              {Number(order.discount || 0) > 0 && (
+                <div><span>Discount:</span><span>− {money(order.discount)}</span></div>
+              )}
+              {Number(order.deliveryFee || 0) > 0 && (
+                <div><span>Delivery:</span><span>+ {money(order.deliveryFee)}</span></div>
+              )}
+            </div>
+          )}
+
           <div className="receipt-total">
-            <span>TOTAL AMOUNT</span>
+            <span>GRAND TOTAL</span>
             <strong>{money(order.totalAmount)}</strong>
           </div>
 
-          <p className="receipt-footer">Thank you for shopping with us!</p>
+          <p className="receipt-footer">{receiptFooter || "Thank you for shopping with us!"}</p>
         </div>
 
         {err && <div className="error no-print" style={{ marginTop: 10 }}>{err}</div>}

@@ -917,6 +917,37 @@ td input[type="number"] { width: 120px; }
   animation: slidein 0.25s ease;
 }
 
+/* ---------- khata & low stock ---------- */
+.low-stock-banner {
+  background: var(--amber-bg);
+  color: var(--amber);
+  border: 1px solid rgba(184, 110, 0, 0.28);
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+.khata-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  background: var(--card);
+}
+.khata-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.khata-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
 /* ---------- print thermal receipt ---------- */
 @media print {
   .sidebar, .header, .alerts, .offline, .main, .no-print { display: none !important; }
