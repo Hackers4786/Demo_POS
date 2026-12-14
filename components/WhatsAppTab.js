@@ -64,7 +64,8 @@ export default function WhatsAppTab({ onOrderSent, onConnectionChange }) {
     }
   }
 
-  const connectedPhone = bridge.status === "connected" ? bridge.connectedUser?.phone || "" : "";
+  const isConnected = bridge.status === "connected";
+  const connectedPhone = isConnected ? bridge.connectedUser?.phone || "" : "";
   const connectedDigits = connectedPhone.replace(/\D/g, "");
   const dynamicWaLink = connectedDigits ? `https://wa.me/${connectedDigits}` : "";
 
@@ -124,12 +125,14 @@ export default function WhatsAppTab({ onOrderSent, onConnectionChange }) {
               {statusLabel}
             </span>
             <h3 style={{ marginTop: 8, marginBottom: 4 }}>
-              {connectedPhone
-                ? `Linked Number: ${connectedPhone}`
+              {isConnected
+                ? `WhatsApp Connected${connectedPhone ? `: ${connectedPhone}` : ""}`
                 : "Scan QR Code to Connect Any WhatsApp"}
             </h3>
             <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-              Kisi bhi shop ka WhatsApp QR scan karke connect karein — scan hote hi us number par aane wale orders khud Live Orders mein show honge.
+              {isConnected
+                ? "Aapka WhatsApp live connected hai — ab har naya order khud Live Orders mein show hoga."
+                : "Kisi bhi shop ka WhatsApp QR scan karke connect karein — scan hote hi us number par aane wale orders khud Live Orders mein show honge."}
             </p>
           </div>
 
@@ -168,7 +171,7 @@ export default function WhatsAppTab({ onOrderSent, onConnectionChange }) {
 
         {bridge.error && <div className="error">{bridge.error}</div>}
 
-        {bridge.status === "qr" && bridge.qrDataUrl && (
+        {!isConnected && bridge.status === "qr" && bridge.qrDataUrl && (
           <div className="qr-box">
             <img src={bridge.qrDataUrl} alt="WhatsApp QR Code" className="qr-img" />
             <div className="qr-steps">
@@ -185,13 +188,13 @@ export default function WhatsAppTab({ onOrderSent, onConnectionChange }) {
           </div>
         )}
 
-        {bridge.status === "connecting" && !bridge.qrDataUrl && (
+        {!isConnected && bridge.status === "connecting" && !bridge.qrDataUrl && (
           <div className="wa-meta-row">
             <span>QR code generate ho raha hai… 2–3 seconds wait karein.</span>
           </div>
         )}
 
-        {bridge.status === "connected" && (
+        {isConnected && (
           <div className="wa-connected-bar">
             <div>
               <strong>🟢 Live Connected:</strong>{" "}
