@@ -137,37 +137,37 @@ export default function WhatsAppTab({ onOrderSent, onConnectionChange }) {
           </div>
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {bridge.status === "disconnected" ? (
+            {isConnected ? (
+              <button
+                type="button"
+                className="btn small danger"
+                disabled={bridgeBusy}
+                onClick={() => bridgeAction("logout")}
+              >
+                {bridgeBusy ? "Logging out…" : "Logout WhatsApp"}
+              </button>
+            ) : (
               <button
                 type="button"
                 className="btn success"
                 disabled={bridgeBusy}
                 onClick={() => bridgeAction("connect")}
               >
-                {bridgeBusy ? "Starting…" : "Generate QR Code"}
+                {bridgeBusy || bridge.status === "connecting"
+                  ? "Connecting…"
+                  : bridge.status === "qr"
+                  ? "Refresh QR"
+                  : "Login / Connect WhatsApp"}
               </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="btn small"
-                  disabled={bridgeBusy}
-                  onClick={() => bridgeAction("disconnect")}
-                >
-                  Disconnect
-                </button>
-                <button
-                  type="button"
-                  className="btn small danger"
-                  disabled={bridgeBusy}
-                  onClick={() => bridgeAction("logout")}
-                >
-                  Logout / Change Number
-                </button>
-              </>
             )}
           </div>
         </div>
+
+        {bridge.isServerless && (
+          <div className="low-stock-banner" style={{ marginTop: 10, marginBottom: 10 }}>
+            <strong>⚠ Vercel Serverless Notice:</strong> Vercel har request ke baad background connection band kar deta hai, isliye 24/7 live QR WhatsApp messages read karne ke liye is project ko <strong>Local PC (<code>npm run dev</code>)</strong> ya <strong>Render.com / Railway</strong> par chalayein (ya Vercel par neeche wala <strong>Meta Cloud API Webhook</strong> use karein).
+          </div>
+        )}
 
         {bridge.error && <div className="error">{bridge.error}</div>}
 
